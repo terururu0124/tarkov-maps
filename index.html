@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TARKOV ARCHIVE</title>
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/prices.css">
+<script>try { var t = JSON.parse(localStorage.getItem("ta.theme")); if (t && t !== "olive") document.documentElement.dataset.theme = t; } catch (e) {}</script>
+</head>
+<body>
+<div id="ta-app">
+  <header id="ta-head">
+    <div id="ta-tabrow"><nav id="ta-maptabs" aria-label="マップ選択"></nav><div id="ta-actslot"></div></div>
+    <div id="ta-toolbar">
+      <div id="ta-filters"></div>
+      <div class="ta-actions">
+        <button id="ta-btn-prices" class="ta-actbtn" title="アイテム価格（P）" aria-pressed="false">価格</button>
+        <button id="ta-btn-tasks" class="ta-actbtn" title="タスク一覧（T）">タスク<span id="ta-task-badge"></span></button>
+        <button id="ta-btn-menu" class="ta-actbtn" title="メニュー（データ更新・設定・出典）">メニュー</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="ta-map" tabindex="0" aria-label="マップ">
+    <div id="ta-svgwrap"></div>
+    <div id="ta-dim"></div>
+    <div id="ta-markers"></div>
+    <div id="ta-hlbar" class="ta-overlay" hidden></div>
+    <div id="ta-popup" hidden></div>
+
+    <div id="ta-levels" class="ta-overlay" aria-label="階層"></div>
+    <div id="ta-zoom" class="ta-overlay">
+      <button class="ta-iconbtn" data-act="zin" title="拡大（+）">＋</button>
+      <button class="ta-iconbtn" data-act="zout" title="縮小（-）">－</button>
+      <button class="ta-iconbtn" data-act="reset" title="全体表示（R）">⤢</button>
+    </div>
+    <div id="ta-notice" class="ta-overlay" hidden></div>
+    <div id="ta-status" class="ta-overlay"></div>
+
+    <section id="ta-prices" hidden aria-label="アイテム価格">
+      <div id="ta-pr-top">
+        <div id="ta-pr-bar">
+          <h2>アイテム価格</h2>
+          <label id="ta-pr-search">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>
+            <input id="ta-pr-q" type="search" placeholder="アイテム名・英語名・略称で検索（例：GPU、レドックス、ビットコイン）" autocomplete="off" spellcheck="false">
+            <button id="ta-pr-clear" type="button" title="検索をクリア" aria-label="検索をクリア">×</button>
+          </label>
+          <button id="ta-pr-close" class="ta-iconbtn" title="地図に戻る（Esc）" aria-label="地図に戻る">✕</button>
+        </div>
+        <div id="ta-pr-cats" role="group" aria-label="種類"></div>
+        <div id="ta-pr-meta">
+          <div id="ta-pr-sorts" role="group" aria-label="並び順"></div>
+          <div id="ta-pr-legend"></div>
+        </div>
+        <div id="ta-pr-info"></div>
+      </div>
+      <ul id="ta-pr-list"></ul>
+      <div id="ta-pr-empty" hidden><p></p><button id="ta-pr-update" class="ta-btn">データを更新</button></div>
+    </section>
+  </main>
+
+  <div id="ta-welcome" hidden role="dialog" aria-modal="true" aria-labelledby="ta-welcome-title">
+    <div class="ta-welcome-card">
+      <h2 id="ta-welcome-title">Tarkov Archive へようこそ</h2>
+      <p class="ta-welcome-lead">Escape from Tarkov のマップと、脱出地点・鍵・タスクなどをまとめて確認できる個人用マップです。</p>
+      <ol class="ta-welcome-steps">
+        <li><b>最初にデータを取得</b><span>下のボタンで tarkov.dev から最新の地点・タスクデータを読み込みます（数十秒）。ワイプやパッチの後も、メニューの「tarkov.dev から更新」で最新になります。</span></li>
+        <li><b>表示する地点を選ぶ</b><span>上部のボタンで脱出地点・スポーン・鍵・コンテナなどの表示を切り替えます。マーカーをクリックすると詳細が出ます。</span></li>
+        <li><b>タスクを地図に出す</b><span>「タスク」（T キー）で一覧を開き、「表示」にチェックしたタスクの目標地点だけが地図に出ます。</span></li>
+        <li><b>自分の漁り場所を保存</b><span>地図を右クリック<span class="ta-touch-only">（スマホは長押し）</span>すると、名前付きの「マイスポット」を追加できます。</span></li>
+      </ol>
+      <div class="ta-btnrow ta-welcome-btns">
+        <button id="ta-welcome-update" class="ta-btn">データを取得して始める</button>
+        <button id="ta-welcome-close" class="ta-btn ta-btn-sub">あとで</button>
+      </div>
+    </div>
+  </div>
+
+  <aside id="ta-taskpanel" hidden>
+    <div class="ta-menu-head"><b>タスク</b><span id="ta-task-summary" class="ta-small"></span><button class="ta-iconbtn" data-act="close" aria-label="閉じる">✕</button></div>
+    <div id="ta-trtabs"></div>
+    <div class="ta-task-filters">
+      <input id="ta-task-search" type="search" placeholder="タスク名で検索">
+      <label><input type="checkbox" id="ta-task-thismap"> このマップのみ</label>
+      <label><input type="checkbox" id="ta-task-hidedone"> 完了を隠す</label>
+    </div>
+    <div id="ta-tasklist"></div>
+  </aside>
+
+  <aside id="ta-menu" hidden>
+    <div class="ta-menu-head"><b class="ta-brand">Tarkov Archive</b><button class="ta-iconbtn" data-act="close" aria-label="閉じる">✕</button></div>
+    <section>
+      <h3>マイスポット</h3>
+      <div id="ta-spotlist" class="ta-small"></div>
+    </section>
+    <section>
+      <h3>絞り込みの詳細</h3>
+      <div id="ta-cats"></div>
+    </section>
+    <section>
+      <h3>データ</h3>
+      <dl id="ta-data-info" class="ta-dl"></dl>
+      <label class="ta-row">名前の言語
+        <select id="ta-lang"><option value="en">英語</option><option value="ja">日本語</option></select>
+      </label>
+      <div class="ta-btnrow">
+        <button id="ta-btn-update" class="ta-btn">tarkov.dev から更新</button>
+      </div>
+      <p id="ta-update-log" class="ta-small"></p>
+      <p class="ta-small">バックアップ・移行（データ・マイスポット・メモ・タスクの状態）</p>
+      <div class="ta-btnrow">
+        <button id="ta-btn-export" class="ta-btn ta-btn-sub">JSONに書き出す</button>
+        <label class="ta-btn ta-btn-sub">JSONを読み込む<input id="ta-file" type="file" accept=".json,application/json" hidden></label>
+        <button id="ta-btn-snapshot" class="ta-btn ta-btn-sub">同梱データに戻す</button>
+      </div>
+    </section>
+    <section>
+      <h3>テーマ</h3>
+      <div id="ta-themes" class="ta-themes"></div>
+    </section>
+    <section>
+      <h3>使い方</h3>
+      <ul class="ta-small ta-keys">
+        <li>ホイール：カーソル位置で拡大・縮小／ドラッグ：移動</li>
+        <li class="ta-touch-only">スマホ：2本指で拡大・縮小／1本指で移動／ダブルタップで拡大／長押しでマイスポット追加（自分のスポット・メモを長押しで編集）</li>
+        <li>P：アイテム価格（フリマ平均・トレーダー買取・1マスあたりの価値を検索）。価格は「tarkov.dev から更新」を押した時点のものです</li>
+        <li>T：タスク一覧。「表示」にチェックしたタスクの目標地点・アイテムの位置だけが地図に出ます</li>
+        <li>R：全体表示　＋／－：拡大縮小　PageUp／PageDown：階層　M：図／衛星の切替</li>
+        <li>右クリック：マイスポット（名前付きの漁り場所）または個人メモを追加。マイスポットはクリックで表示・「編集」から変更／削除</li>
+        <li>階層外のマーカーをクリックすると、その階層へ切り替わります</li>
+      </ul>
+    </section>
+    <section>
+      <h3>バージョン</h3>
+      <p class="ta-small" id="ta-version"></p>
+      <details class="ta-changelog"><summary>更新履歴</summary><div id="ta-changelog"></div></details>
+      <div class="ta-btnrow"><button id="ta-btn-guide" class="ta-btn ta-btn-sub ta-btn-xs">はじめにの案内をもう一度表示</button></div>
+    </section>
+    <section>
+      <h3>出典・ライセンス</h3>
+      <div class="ta-small ta-credits">
+        <p>マップ：<a href="https://github.com/the-hideout/tarkov-dev-svg-maps" target="_blank" rel="noopener">The Hideout / tarkov-dev-svg-maps</a>（作者: Shebuka ほか contributors）<br>
+        <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a>。配色はアプリ側のCSSで変更しています（原データは未改変で同梱）。チート・不正な優位を得る目的のソフトウェアでの利用は禁止されています。</p>
+        <p>衛星画像：<a href="https://tarkov.dev/" target="_blank" rel="noopener">tarkov.dev</a> が配信するマップタイル（assets.tarkov.dev）。表示時にインターネット経由で読み込みます（アプリには同梱していません）。</p>
+        <p>座標変換・階層設定：<a href="https://github.com/the-hideout/tarkov-dev" target="_blank" rel="noopener">the-hideout/tarkov-dev</a> の maps.json（MIT License）</p>
+        <p>脱出地点データ：<a href="https://tarkov.dev/" target="_blank" rel="noopener">tarkov.dev</a> API（通常モード）</p>
+        <p>フォント：Barlow Condensed（The Barlow Project Authors、SIL Open Font License 1.1、licenses/BarlowCondensed-OFL.txt）</p>
+        <p>Escape from Tarkov は Battlestate Games の商標です。本アプリは非公式の個人用ツールです。</p>
+      </div>
+    </section>
+  </aside>
+</div>
+
+<script src="js/config.js"></script>
+<script src="js/extracts-snapshot.js"></script>
+<script src="js/data.js"></script>
+<script src="js/icons.js"></script>
+<script src="js/app.js"></script>
+<script src="js/prices.js"></script>
+</body>
+</html>
